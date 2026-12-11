@@ -52,7 +52,7 @@ jobs:
             -target LiveSub \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath "$RUNNER_TEMP/dd" \
+           CONFIGURATION_BUILD_DIR=...
             CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/out" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
