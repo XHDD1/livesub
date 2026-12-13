@@ -213,7 +213,7 @@ final class AppSettings: ObservableObject {
         let lineCount = d.object(forKey: "floatingLines") as? Int ?? 0
         floatingLines = lineCount > 0 ? lineCount : 3
 
-        pipEnabled = d.object(forKey: "pipEnabled") as? Bool ?? false
+        pipEnabled = d.object(forKey: "pipEnabled") as? Bool ?? true
         let pipScale = d.object(forKey: "pipFontScale") as? Double ?? 0
         pipFontScale = pipScale > 0 ? pipScale : 1
     }

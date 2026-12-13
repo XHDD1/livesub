@@ -40,6 +40,8 @@ final class SpeechEngine {
     private var preferOnDevice = true
     private var feed: AudioFeed = .microphone
     private var pumpTimer: DispatchSourceTimer?
+    /// 系统音频模式下主 App 必须一直活着，靠一条近似静音的音轨吊住进程
+    private var keepAlivePlayer: AVAudioPlayer?
     private let pumpQueue = DispatchQueue(label: "livesub.audiopump", qos: .userInitiated)
     private let pipeFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
                                            sampleRate: AudioPipe.sampleRate,
@@ -110,6 +112,7 @@ final class SpeechEngine {
         isRunning = false
         generation += 1
         stopPump()
+        stopKeepAlive()
 
         task?.cancel()
         task = nil
@@ -298,6 +301,7 @@ final class SpeechEngine {
         // 广播模式下不设置 .playAndRecord，迅雷自己放自己的，我们不抢音频会话
         isRunning = true
         generation += 1
+        startKeepAlive()
         startRecognitionRequest()
         startPump()
 
@@ -449,3 +453,55 @@ final class SpeechEngine {
         }
     }
 }
+
+    // MARK: - 后台保活
+
+    /// 广播模式下音频由扩展采集，主 App 自己没有音频会话；
+    /// 一旦切到迅雷，系统几秒内就会把主 App 挂起，识别和字幕全停。
+    /// 这里用一条几乎听不见的音轨把 App 吊在后台（Info.plist 已声明 audio 后台模式）。
+    private func startKeepAlive() {
+        if keepAlivePlayer != nil {
+            keepAlivePlayer?.play()
+            return
+        }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? session.setActive(true)
+
+        let sampleRate = 8000
+        let frames = sampleRate
+        var data = Data()
+        func append32(_ value: UInt32) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        func append16(_ value: UInt16) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: Array("RIFF".utf8))
+        append32(UInt32(36 + frames * 2))
+        data.append(contentsOf: Array("WAVEfmt ".utf8))
+        append32(16)
+        append16(1)
+        append16(1)
+        append32(UInt32(sampleRate))
+        append32(UInt32(sampleRate * 2))
+        append16(2)
+        append16(16)
+        data.append(contentsOf: Array("data".utf8))
+        append32(UInt32(frames * 2))
+        data.append(Data(count: frames * 2))
+
+        guard let player = try? AVAudioPlayer(data: data) else { return }
+        player.numberOfLoops = -1
+        player.volume = 0.001
+        player.prepareToPlay()
+        player.play()
+        keepAlivePlayer = player
+    }
+
+    private func stopKeepAlive() {
+        keepAlivePlayer?.stop()
+        keepAlivePlayer = nil
+    }

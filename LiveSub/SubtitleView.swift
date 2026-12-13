@@ -30,6 +30,12 @@ struct SubtitleView: View {
                 bottomBar
             }
 
+            // 画中画需要图层在视图树里，这里放一个 2×2 的隐形宿主
+            PiPPreviewView(view: pip.hostView)
+                .frame(width: 2, height: 2)
+                .opacity(0.02)
+                .allowsHitTesting(false)
+
             if settings.floatingEnabled, !engine.lines.isEmpty {
                 FloatingSubtitleWindow()
             }
@@ -315,8 +321,17 @@ struct SubtitleView: View {
     private func toggle() {
         if engine.isRunning {
             engine.stop()
+            if pip.isActive { pip.stop() }
         } else {
             engine.start()
+            // 画中画是唯一能浮在迅雷上面的窗口，开了就自动起，省得再点一次
+            if settings.pipEnabled, pip.supported, !pip.isActive {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    PiPSubtitleController.shared.update(original: engine.pipContent.original,
+                                                        translation: engine.pipContent.translation)
+                    PiPSubtitleController.shared.start()
+                }
+            }
         }
     }
 
