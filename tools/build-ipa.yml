@@ -1,0 +1,82 @@
+name: Build unsigned IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 解压源码压缩包并定位工程
+        id: prep
+        shell: bash
+        run: |
+          set -e
+          SRC="$RUNNER_TEMP/src"
+          rm -rf "$SRC"
+          mkdir -p "$SRC"
+          HAS_ZIP=0
+          for z in "$GITHUB_WORKSPACE"/*.zip; do
+            if [ -f "$z" ]; then
+              echo "解压：$z"
+              unzip -q -o "$z" -d "$SRC"
+              HAS_ZIP=1
+            fi
+          done
+          PROJ=""
+          if [ "$HAS_ZIP" = "1" ]; then
+            PROJ=$(find "$SRC" -maxdepth 4 -name "*.xcodeproj" -type d | head -n 1)
+            echo "从 zip 中定位工程：$PROJ"
+          fi
+          if [ -z "$PROJ" ]; then
+            PROJ=$(find "$GITHUB_WORKSPACE" -maxdepth 4 -name "*.xcodeproj" -type d | head -n 1)
+            echo "从仓库中定位工程：$PROJ"
+          fi
+          if [ -z "$PROJ" ]; then
+            echo "没找到 .xcodeproj，请确认上传了源码 zip 或工程目录"
+            exit 1
+          fi
+          echo "proj=$PROJ" >> "$GITHUB_OUTPUT"
+
+      - name: 编译（不做代码签名）
+        shell: bash
+        run: |
+          set -e
+          xcodebuild -version
+          xcodebuild \
+            -project "${{ steps.prep.outputs.proj }}" \
+            -target LiveSub \
+            -configuration Release \
+            -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/out" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            build
+
+      - name: 打包成未签名 ipa
+        shell: bash
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          rm -rf Payload LiveSub-unsigned.ipa
+          mkdir -p Payload
+          cp -R out/LiveSub.app Payload/
+          rm -rf Payload/LiveSub.app/_CodeSignature
+          rm -f Payload/LiveSub.app/embedded.mobileprovision
+          zip -qry LiveSub-unsigned.ipa Payload
+          ls -lh LiveSub-unsigned.ipa
+          echo "ipa 体积：$(du -h LiveSub-unsigned.ipa | cut -f1)"
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveSub-unsigned-ipa
+          path: ${{ runner.temp }}/LiveSub-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 90
