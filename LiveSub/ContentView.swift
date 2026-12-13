@@ -29,16 +29,8 @@ struct ContentView: View {
                 .tag(0)
                 .tabItem { Label("实时字幕", systemImage: "waveform") }
 
-            ImageTranslateView()
-                .tag(1)
-                .tabItem { Label("图片翻译", systemImage: "text.viewfinder") }
-
-            HistoryView()
-                .tag(2)
-                .tabItem { Label("记录", systemImage: "clock.arrow.circlepath") }
-
             SettingsView()
-                .tag(3)
+                .tag(1)
                 .tabItem { Label("设置", systemImage: "slider.horizontal.3") }
         }
         .tint(Theme.accent)

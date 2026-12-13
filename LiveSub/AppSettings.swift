@@ -205,13 +205,13 @@ final class AppSettings: ObservableObject {
         floatingOpacity = opacity > 0 ? min(max(opacity, 0.2), 1) : 0.72
         let floatFont = d.object(forKey: "floatingFontSize") as? Double ?? 0
         floatingFontSize = floatFont > 0 ? floatFont : 24
-        floatingBilingual = d.object(forKey: "floatingBilingual") as? Bool ?? true
+        floatingBilingual = d.object(forKey: "floatingBilingual") as? Bool ?? false
         let floatWidth = d.object(forKey: "floatingWidth") as? Double ?? 0
         floatingWidth = floatWidth > 0 ? floatWidth : 300
         floatingX = d.double(forKey: "floatingX")
         floatingY = d.double(forKey: "floatingY")
         let lineCount = d.object(forKey: "floatingLines") as? Int ?? 0
-        floatingLines = lineCount > 0 ? lineCount : 3
+        floatingLines = lineCount > 0 ? lineCount : 2
 
         pipEnabled = d.object(forKey: "pipEnabled") as? Bool ?? true
         let pipScale = d.object(forKey: "pipFontScale") as? Double ?? 0
