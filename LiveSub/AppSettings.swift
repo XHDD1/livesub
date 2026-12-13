@@ -191,7 +191,7 @@ final class AppSettings: ObservableObject {
         gainBoost = gain > 0 ? min(max(gain, 1), 3) : 1
 
         recognitionEngine = RecognitionEngine(rawValue: d.string(forKey: "recognitionEngine") ?? "") ?? .onDevice
-        audioSource = AudioSourceKind(rawValue: d.string(forKey: "audioSource") ?? "") ?? .system
+        audioSource = AudioSourceKind(rawValue: d.string(forKey: "audioSource") ?? "") ?? .microphone
         cacheTranslations = d.object(forKey: "cacheTranslations") as? Bool ?? true
         useContext = d.object(forKey: "useContext") as? Bool ?? true
 

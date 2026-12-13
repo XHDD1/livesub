@@ -11,6 +11,7 @@ struct SubtitleView: View {
     @State private var showLanguagePicker = false
     @State private var showClearConfirm = false
     @State private var toast: String?
+    @State private var didAutoStart = false
 
     private var translationSize: CGFloat { min(max(CGFloat(settings.fontSize), 18), 28) }
 
@@ -47,6 +48,22 @@ struct SubtitleView: View {
         .sheet(isPresented: $showLanguagePicker) {
             LanguagePickerSheet()
         }
+        .onAppear {
+            // 打开 App 就自动开始听，用户只需要点开迅雷放片子
+            guard !didAutoStart else { return }
+            didAutoStart = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                guard !engine.isRunning else { return }
+                startListening()
+            }
+        }
+        .onChange(of: engine.pipContent) { _, content in
+            PiPSubtitleController.shared.update(original: content.original,
+                                                translation: content.translation)
+        }
+        .onChange(of: settings.floatingLines) { _, _ in applyPiPStyle() }
+        .onChange(of: settings.floatingFontSize) { _, _ in applyPiPStyle() }
+        .onChange(of: settings.floatingBilingual) { _, _ in applyPiPStyle() }
         .confirmationDialog("清空当前字幕？", isPresented: $showClearConfirm, titleVisibility: .visible) {
             Button("清空", role: .destructive) { engine.clear() }
             Button("取消", role: .cancel) {}
@@ -323,16 +340,31 @@ struct SubtitleView: View {
             engine.stop()
             if pip.isActive { pip.stop() }
         } else {
-            engine.start()
-            // 画中画是唯一能浮在迅雷上面的窗口，开了就自动起，省得再点一次
-            if settings.pipEnabled, pip.supported, !pip.isActive {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    PiPSubtitleController.shared.update(original: engine.pipContent.original,
-                                                        translation: engine.pipContent.translation)
-                    PiPSubtitleController.shared.start()
-                }
-            }
+            startListening()
         }
+    }
+
+    /// 开始听 + 自动把画中画字幕条浮出来（跨 App 只能靠画中画）
+    private func startListening() {
+        engine.start()
+        guard settings.pipEnabled, pip.supported else { return }
+        applyPiPStyle()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            guard settings.pipEnabled else { return }
+            PiPSubtitleController.shared.update(original: engine.pipContent.original,
+                                                translation: engine.pipContent.translation)
+            PiPSubtitleController.shared.start()
+        }
+    }
+
+    /// 字号 / 行数 / 双语 → 画中画画面尺寸
+    private func applyPiPStyle() {
+        let scale = CGFloat(settings.floatingFontSize / 24)
+        PiPSubtitleController.shared.configure(lines: settings.floatingLines,
+                                               fontScale: scale,
+                                               bilingual: settings.floatingBilingual)
+        PiPSubtitleController.shared.update(original: engine.pipContent.original,
+                                            translation: engine.pipContent.translation)
     }
 
     private func togglePiP() {

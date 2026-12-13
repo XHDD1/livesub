@@ -67,13 +67,20 @@ final class SampleHandler: RPBroadcastSampleHandler {
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { return nil }
         buffer.frameLength = AVAudioFrameCount(frames)
 
+        // 关键：立体声是两条 buffer，尺寸必须按声道数算，否则这一步永远失败
+        let channels = max(1, Int(streamDescription.pointee.mChannelsPerFrame))
+        let listSize = MemoryLayout<AudioBufferList>.size
+            + (channels - 1) * MemoryLayout<AudioBuffer>.size
+        let rawList = UnsafeMutableRawPointer.allocate(byteCount: listSize, alignment: 16)
+        defer { rawList.deallocate() }
+        let audioBufferList = rawList.assumingMemoryBound(to: AudioBufferList.self)
+
         var blockBuffer: CMBlockBuffer?
-        var audioBufferList = AudioBufferList()
         let status = CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
             sampleBuffer,
             bufferListSizeNeededOut: nil,
-            bufferListOut: &audioBufferList,
-            bufferListSize: MemoryLayout<AudioBufferList>.size,
+            bufferListOut: audioBufferList,
+            bufferListSize: listSize,
             blockBufferAllocator: nil,
             blockBufferMemoryAllocator: nil,
             flags: kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment,
@@ -81,7 +88,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         )
         guard status == noErr else { return nil }
 
-        let source = UnsafeMutableAudioBufferListPointer(&audioBufferList)
+        let source = UnsafeMutableAudioBufferListPointer(audioBufferList)
         let destination = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
         guard source.count == destination.count, source.count > 0 else { return nil }
 

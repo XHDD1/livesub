@@ -45,7 +45,19 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     private var controller: AVPictureInPictureController?
     private var lastSignature = ""
     private var startAttempts = 0
-    private let canvas = CGSize(width: 960, height: 540)
+    // 字幕条：宽度固定，高度随「字号 × 行数」变化，实现用户要的「字多大窗就多大」
+    var bannerLines: Int = 2
+    var fontScale: CGFloat = 1
+    var bilingual: Bool = true
+
+    private var canvas: CGSize {
+        let mainSize = 62 * fontScale
+        let subSize = 38 * fontScale
+        let lines = CGFloat(max(1, min(bannerLines, 4)))
+        let subBlock = bilingual ? subSize * 1.7 : 0
+        let height = 44 + lines * mainSize * 1.35 + subBlock
+        return CGSize(width: 960, height: max(190, height.rounded()))
+    }
 
     // 只通过 shared 使用，避免多份画中画控制器互相抢显示层
     override init() {
@@ -93,12 +105,20 @@ final class PiPSubtitleController: NSObject, ObservableObject {
 
     // MARK: - 内容更新
 
+    /// 由界面把「字号 / 行数 / 是否双语」交给画中画，改完立刻重画
+    func configure(lines: Int, fontScale: CGFloat, bilingual: Bool) {
+        bannerLines = lines
+        self.fontScale = min(max(fontScale, 0.65), 1.8)
+        self.bilingual = bilingual
+        lastSignature = ""
+    }
+
     func update(original: String, translation: String) {
         render(original: original, translation: translation)
     }
 
     private func render(original: String, translation: String) {
-        let signature = original + "\u{1}" + translation
+        let signature = "\(Int(canvas.width))x\(Int(canvas.height))|" + original + "\u{1}" + translation
         guard signature != lastSignature else { return }
         lastSignature = signature
         guard let buffer = makeSampleBuffer(original: original, translation: translation) else { return }
@@ -180,38 +200,37 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     private func drawText(original: String, translation: String) {
         let width = canvas.width
         let height = canvas.height
-        let main = translation.isEmpty ? original : translation
-
-        let mainFont = UIFont.systemFont(ofSize: height * 0.17, weight: .bold)
-        let subFont = UIFont.systemFont(ofSize: height * 0.10, weight: .regular)
-
-        if !original.isEmpty, !translation.isEmpty {
-            let subStyle = NSMutableParagraphStyle()
-            subStyle.alignment = .center
-            subStyle.lineBreakMode = .byTruncatingTail
-
-            let sub = NSAttributedString(string: original, attributes: [
-                .font: subFont,
-                .foregroundColor: UIColor.white.withAlphaComponent(0.72),
-                .paragraphStyle: subStyle
-            ])
-            sub.draw(with: CGRect(x: 48, y: height * 0.10, width: width - 96, height: height * 0.22),
-                     options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
-                     context: nil)
-        }
+        let mainText = translation.isEmpty ? original : translation
+        let subSize = 38 * fontScale
 
         let mainStyle = NSMutableParagraphStyle()
         mainStyle.alignment = .center
         mainStyle.lineBreakMode = .byWordWrapping
 
-        let mainText = NSAttributedString(string: main, attributes: [
-            .font: mainFont,
-            .foregroundColor: UIColor(red: 0.36, green: 0.82, blue: 1.0, alpha: 1),
+        let main = NSAttributedString(string: mainText, attributes: [
+            .font: UIFont.systemFont(ofSize: 62 * fontScale, weight: .bold),
+            .foregroundColor: UIColor.white,
             .paragraphStyle: mainStyle
         ])
-        mainText.draw(with: CGRect(x: 48, y: height * 0.36, width: width - 96, height: height * 0.50),
-                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
-                      context: nil)
+        let subBlock = (bilingual && !original.isEmpty && !translation.isEmpty) ? subSize * 1.6 : 0
+        main.draw(with: CGRect(x: 32, y: 26, width: width - 64, height: max(40, height - 52 - subBlock)),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                  context: nil)
+
+        if bilingual, !original.isEmpty, !translation.isEmpty {
+            let subStyle = NSMutableParagraphStyle()
+            subStyle.alignment = .center
+            subStyle.lineBreakMode = .byTruncatingTail
+
+            let sub = NSAttributedString(string: original, attributes: [
+                .font: UIFont.systemFont(ofSize: subSize, weight: .regular),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.66),
+                .paragraphStyle: subStyle
+            ])
+            sub.draw(with: CGRect(x: 32, y: height - 22 - subSize * 1.4, width: width - 64, height: subSize * 1.4),
+                     options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                     context: nil)
+        }
     }
 }
 
