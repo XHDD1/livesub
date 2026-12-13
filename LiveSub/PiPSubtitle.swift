@@ -55,6 +55,7 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     private var lastOriginal: String = ""
     private var lastTranslation: String = ""
     private var heartbeat: Timer?
+    private var lastContentAt: CFTimeInterval = 0
 
     private var canvas: CGSize {
         let mainSize = 62 * fontScale
@@ -123,6 +124,14 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     }
 
     func update(original: String, translation: String) {
+        let empty = original.isEmpty && translation.isEmpty
+        if empty {
+            // 空帧不许覆盖已有字幕：只有连续 8 秒没有新字，才允许清空
+            let now = CACurrentMediaTime()
+            if lastContentAt > 0, now - lastContentAt < 8 { return }
+        } else {
+            lastContentAt = CACurrentMediaTime()
+        }
         lastOriginal = original
         lastTranslation = translation
         render(original: original, translation: translation)
@@ -147,7 +156,7 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     }
 
     private func render(original: String, translation: String) {
-        let signature = "\(Int(canvas.width))x\(Int(canvas.height))|" + statusText + "|" + original + "\u{1}" + translation
+        let signature = "\(Int(canvas.width))x\(Int(canvas.height))|" + Self.clock.string(from: Date()) + "|" + statusText + "|" + original + "\u{1}" + translation
         guard signature != lastSignature else { return }
         lastSignature = signature
         guard let buffer = makeSampleBuffer(original: original, translation: translation) else { return }
@@ -156,6 +165,12 @@ final class PiPSubtitleController: NSObject, ObservableObject {
         if layer.status == .failed { layer.flush() }
         layer.enqueue(buffer)
     }
+
+    private static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f
+    }()
 
     // MARK: - 文字 → 视频帧
 
@@ -232,6 +247,17 @@ final class PiPSubtitleController: NSObject, ObservableObject {
         let mainText = translation.isEmpty ? original : translation
         let subSize = 38 * fontScale
 
+        // 右下角版本戳 + 走秒：只要这一帧是新的，就一定看得见它在动
+        let stamp = "v8 · \(Self.clock.string(from: Date()))"
+        let stampStyle = NSMutableParagraphStyle()
+        stampStyle.alignment = .right
+        NSAttributedString(string: stamp, attributes: [
+            .font: UIFont.systemFont(ofSize: 26, weight: .medium),
+            .foregroundColor: UIColor(white: 1, alpha: 0.35),
+            .paragraphStyle: stampStyle
+        ]).draw(with: CGRect(x: 20, y: height - 42, width: width - 40, height: 34),
+                options: [.usesLineFragmentOrigin], context: nil)
+
         // 一个字的字幕都没有时，把内部状态画出来（麦克风音量、报错原因）
         if mainText.isEmpty {
             let style = NSMutableParagraphStyle()
@@ -242,7 +268,7 @@ final class PiPSubtitleController: NSObject, ObservableObject {
                 .foregroundColor: UIColor(white: 0.72, alpha: 1),
                 .paragraphStyle: style
             ])
-            status.draw(with: CGRect(x: 28, y: height / 2 - 34, width: width - 56, height: 68),
+            status.draw(with: CGRect(x: 28, y: height / 2 - 46, width: width - 56, height: 68),
                         options: [.usesLineFragmentOrigin],
                         context: nil)
             return

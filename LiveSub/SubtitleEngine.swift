@@ -24,6 +24,7 @@ final class SubtitleEngine: ObservableObject {
     private var previewTask: Task<Void, Never>?
     private var fadeTask: Task<Void, Never>?
     private var lastFinalText: String = ""
+    private var pipTimer: Timer?
 
     // MARK: - 绑定
 
@@ -85,10 +86,17 @@ final class SubtitleEngine: ObservableObject {
         bumpActivity()
         if settings.pipEnabled {
             PiPSubtitleController.shared.start()
+            // 引擎层兜底心跳：不依赖界面刷新，App 在后台也每秒把当前字幕重新画一遍
+            pipTimer?.invalidate()
+            pipTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.pushPiP() }
+            }
         }
     }
 
     func stop() {
+        pipTimer?.invalidate()
+        pipTimer = nil
         speech.stop()
         previewTask?.cancel()
         previewTask = nil
