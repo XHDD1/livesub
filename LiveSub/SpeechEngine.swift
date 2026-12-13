@@ -452,7 +452,6 @@ final class SpeechEngine {
             onError?("音频路由切换后重启失败：\(error.localizedDescription)，请重新开始")
         }
     }
-}
 
     // MARK: - 后台保活
 
@@ -505,3 +504,4 @@ final class SpeechEngine {
         keepAlivePlayer?.stop()
         keepAlivePlayer = nil
     }
+}
