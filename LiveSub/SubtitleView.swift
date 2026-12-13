@@ -30,6 +30,10 @@ struct SubtitleView: View {
                 bottomBar
             }
 
+            if settings.floatingEnabled, !engine.lines.isEmpty {
+                FloatingSubtitleWindow()
+            }
+
             if let toast {
                 toastView(toast)
             }
@@ -72,6 +76,16 @@ struct SubtitleView: View {
 
             Spacer(minLength: 0)
 
+            if !engine.lines.isEmpty {
+                ShareLink(item: engine.plainTranscript) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Theme.card))
+                        .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                }
+            }
             iconButton(pip.isActive ? "pip.fill" : "pip") { togglePiP() }
             iconButton("trash") { showClearConfirm = true }
         }

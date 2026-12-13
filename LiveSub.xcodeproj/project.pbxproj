@@ -22,6 +22,7 @@
 		2B3C4D000000000000000013 /* PiPSubtitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C000000000000000014 /* PiPSubtitle.swift */; };
 		2B3C4D000000000000000014 /* TranslationCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C000000000000000015 /* TranslationCache.swift */; };
 		2B3C4D000000000000000016 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C000000000000000016 /* HistoryView.swift */; };
+		2B3C4D000000000000000017 /* ImageTranslateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C000000000000000017 /* ImageTranslateView.swift */; };
 		4D5E6F000000000000000011 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5E6F000000000000000003 /* SampleHandler.swift */; };
 		4D5E6F000000000000000012 /* AudioPipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5E6F000000000000000004 /* AudioPipe.swift */; };
 		4D5E6F000000000000000013 /* AudioPipe.swift in Sources (Extension) */ = {isa = PBXBuildFile; fileRef = 4D5E6F000000000000000004 /* AudioPipe.swift */; };
@@ -69,6 +70,7 @@
 		1A2B3C000000000000000014 /* PiPSubtitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiPSubtitle.swift; sourceTree = "<group>"; };
 		1A2B3C000000000000000015 /* TranslationCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationCache.swift; sourceTree = "<group>"; };
 		1A2B3C000000000000000016 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		1A2B3C000000000000000017 /* ImageTranslateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageTranslateView.swift; sourceTree = "<group>"; };
 		4D5E6F000000000000000003 /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
 		4D5E6F000000000000000004 /* AudioPipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPipe.swift; sourceTree = "<group>"; };
 		4D5E6F000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -113,6 +115,7 @@
 				1A2B3C000000000000000003 /* SubtitleView.swift */,
 				1A2B3C000000000000000013 /* FloatingSubtitleView.swift */,
 				1A2B3C000000000000000014 /* PiPSubtitle.swift */,
+				1A2B3C000000000000000017 /* ImageTranslateView.swift */,
 				1A2B3C000000000000000016 /* HistoryView.swift */,
 				1A2B3C000000000000000015 /* TranslationCache.swift */,
 				1A2B3C000000000000000004 /* SettingsView.swift */,
@@ -253,6 +256,7 @@
 				2B3C4D000000000000000003 /* SubtitleView.swift in Sources */,
 				2B3C4D000000000000000012 /* FloatingSubtitleView.swift in Sources */,
 				2B3C4D000000000000000013 /* PiPSubtitle.swift in Sources */,
+				2B3C4D000000000000000017 /* ImageTranslateView.swift in Sources */,
 				2B3C4D000000000000000016 /* HistoryView.swift in Sources */,
 				2B3C4D000000000000000014 /* TranslationCache.swift in Sources */,
 				2B3C4D000000000000000004 /* SettingsView.swift in Sources */,
