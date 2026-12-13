@@ -23,6 +23,8 @@ final class SpeechEngine {
     var onFinal: ((String) -> Void)?
     var onLevel: ((Float) -> Void)?
     var onError: ((String) -> Void)?
+    /// 调试用：把内部状态实时吐给界面/画中画，方便定位「没字」卡在哪一步
+    var onStatus: ((String) -> Void)?
 
     // MARK: - 内部状态
 
@@ -48,6 +50,9 @@ final class SpeechEngine {
                                            channels: 1,
                                            interleaved: false)
     private var lastLevelTime: CFTimeInterval = 0
+    private var lastStatusTime: CFTimeInterval = 0
+    private var statusBuffer: String = ""
+    private var micLevelShown: Int = -1
     private var observers: [NSObjectProtocol] = []
     /// 连续失败次数（用来判断是不是端侧模型缺失、或者彻底跑不起来）
     private var consecutiveErrors = 0
@@ -142,7 +147,8 @@ final class SpeechEngine {
         do {
             let session = AVAudioSession.sharedInstance()
             // mixWithOthers：别的 App 继续放声；defaultToSpeaker：我们自己的（空）输出走扬声器
-            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+            // measurement：关掉系统那套通话降噪/自动增益，拾取音箱外放的声音明显更清楚
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker])
             try session.setPreferredIOBufferDuration(0.02)
             try session.setActive(true)
         } catch {
@@ -212,6 +218,7 @@ final class SpeechEngine {
         req.addsPunctuation = true
         if !phrases.isEmpty { req.contextualStrings = phrases }
         if preferOnDevice && !forcedOnline && recognizer.supportsOnDeviceRecognition {
+            emitStatus("端侧识别中…")
             // 端侧识别：延迟更低、可用离线，日语支持良好
             req.requiresOnDeviceRecognition = true
         }
@@ -236,6 +243,7 @@ final class SpeechEngine {
         if let result {
             consecutiveErrors = 0
             let text = result.bestTranscription.formattedString
+            emitStatus("已识别 \(text.count) 字")
             if result.isFinal {
                 onFinal?(text)
                 restart(after: 0.05)
@@ -247,11 +255,13 @@ final class SpeechEngine {
 
         if error != nil {
             consecutiveErrors += 1
+            emitStatus("识别报错(\(consecutiveErrors))：\(error?.localizedDescription ?? "未知")", force: true)
 
             // 端侧模型缺失时，苹果不会给明确报错，只是每个请求立刻失败。
             // 所以第一次失败就退回在线识别再试，避免界面一直「正在聆听」却没字。
             if preferOnDevice && !forcedOnline {
                 forcedOnline = true
+                emitStatus("端侧日语包没装全，已切在线识别", force: true)
                 consecutiveErrors = 0
                 restart(after: 0.15)
                 return
@@ -364,6 +374,12 @@ final class SpeechEngine {
         let db = 20 * log10(rms + 1e-7)
         let level = Float(max(0, min(1, (db + 55) / 55)))
         onLevel?(level)
+        let percent = Int(level * 100)
+        if percent != micLevelShown, percent == 0 || percent >= micLevelShown + 5 || percent <= micLevelShown - 5 {
+            micLevelShown = percent
+            let hint = percent < 6 ? "（太小声，把音量开大）" : ""
+            emitStatus("麦克风在听 · 音量 \(percent)%\(hint)")
+        }
     }
 
     // MARK: - 电平
@@ -387,6 +403,14 @@ final class SpeechEngine {
             }
         }
         return copy
+    }
+
+    private func emitStatus(_ text: String, force: Bool = false) {
+        let now = CACurrentMediaTime()
+        if !force, now - lastStatusTime < 0.4, text == statusBuffer { return }
+        lastStatusTime = now
+        statusBuffer = text
+        if Thread.isMainThread { onStatus?(text) } else { DispatchQueue.main.async { [weak self] in self?.onStatus?(text) } }
     }
 
     private func reportLevel(of buffer: AVAudioPCMBuffer) {

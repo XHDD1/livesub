@@ -50,6 +50,12 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     var fontScale: CGFloat = 1
     var bilingual: Bool = true
 
+    /// 没字幕时在条里显示的状态（麦克风音量 / 识别错误），方便直接定位问题
+    private var statusText: String = ""
+    private var lastOriginal: String = ""
+    private var lastTranslation: String = ""
+    private var heartbeat: Timer?
+
     private var canvas: CGSize {
         let mainSize = 62 * fontScale
         let subSize = 38 * fontScale
@@ -81,6 +87,7 @@ final class PiPSubtitleController: NSObject, ObservableObject {
 
     func start() {
         prepare()
+        startHeartbeat()
         guard let controller else {
             message = "这台设备不支持画中画"
             return
@@ -100,6 +107,8 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     }
 
     func stop() {
+        heartbeat?.invalidate()
+        heartbeat = nil
         controller?.stopPictureInPicture()
     }
 
@@ -114,11 +123,31 @@ final class PiPSubtitleController: NSObject, ObservableObject {
     }
 
     func update(original: String, translation: String) {
+        lastOriginal = original
+        lastTranslation = translation
         render(original: original, translation: translation)
     }
 
+    /// 状态变化时立刻重画；同一秒内多次调用只画一次
+    func setStatus(_ text: String) {
+        guard text != statusText else { return }
+        statusText = text
+        lastSignature = ""
+        render(original: lastOriginal, translation: lastTranslation)
+    }
+
+    private func startHeartbeat() {
+        heartbeat?.invalidate()
+        // 每秒无条件重画一次，确保万一是上层没触发更新，条里也能自己刷出状态
+        heartbeat = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.lastSignature = ""
+            self.render(original: self.lastOriginal, translation: self.lastTranslation)
+        }
+    }
+
     private func render(original: String, translation: String) {
-        let signature = "\(Int(canvas.width))x\(Int(canvas.height))|" + original + "\u{1}" + translation
+        let signature = "\(Int(canvas.width))x\(Int(canvas.height))|" + statusText + "|" + original + "\u{1}" + translation
         guard signature != lastSignature else { return }
         lastSignature = signature
         guard let buffer = makeSampleBuffer(original: original, translation: translation) else { return }
@@ -202,6 +231,22 @@ final class PiPSubtitleController: NSObject, ObservableObject {
         let height = canvas.height
         let mainText = translation.isEmpty ? original : translation
         let subSize = 38 * fontScale
+
+        // 一个字的字幕都没有时，把内部状态画出来（麦克风音量、报错原因）
+        if mainText.isEmpty {
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            style.lineBreakMode = .byWordWrapping
+            let status = NSAttributedString(string: statusText.isEmpty ? "正在准备麦克风…" : statusText, attributes: [
+                .font: UIFont.systemFont(ofSize: 40, weight: .medium),
+                .foregroundColor: UIColor(white: 0.72, alpha: 1),
+                .paragraphStyle: style
+            ])
+            status.draw(with: CGRect(x: 28, y: height / 2 - 34, width: width - 56, height: 68),
+                        options: [.usesLineFragmentOrigin],
+                        context: nil)
+            return
+        }
 
         let mainStyle = NSMutableParagraphStyle()
         mainStyle.alignment = .center

@@ -275,8 +275,9 @@ struct SubtitleView: View {
     // MARK: 底部控制
 
     private var bottomBar: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 10) {
             levelBar
+            statusLine
 
             Button {
                 toggle()
@@ -305,6 +306,16 @@ struct SubtitleView: View {
         }
         .padding(.top, 10)
         .padding(.bottom, 6)
+    }
+
+    private var statusLine: some View {
+        Text(engine.statusText.isEmpty ? " " : engine.statusText)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(engine.statusText.contains("报错") || engine.statusText.contains("没装")
+                             ? Color.orange.opacity(0.9) : Color.white.opacity(0.42))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 24)
     }
 
     private var levelBar: some View {

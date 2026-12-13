@@ -14,6 +14,8 @@ final class SubtitleEngine: ObservableObject {
     /// 一段时间没有新字幕就自动淡下去，看片时不刺眼
     @Published private(set) var dimmed: Bool = false
     @Published var errorMessage: String?
+    /// 引擎内部状态（画中画里也会显示，方便在迅雷里直接看到卡在哪）
+    @Published private(set) var statusText: String = ""
 
     let translator = TranslationCenter()
 
@@ -59,6 +61,12 @@ final class SubtitleEngine: ObservableObject {
         }
         speech.onLevel = { [weak self] value in
             Task { @MainActor in self?.level = value }
+        }
+        speech.onStatus = { [weak self] text in
+            Task { @MainActor in
+                self?.statusText = text
+                PiPSubtitleController.shared.setStatus(text)
+            }
         }
         speech.onError = { [weak self] message in
             Task { @MainActor in
