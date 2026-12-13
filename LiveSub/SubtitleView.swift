@@ -31,11 +31,12 @@ struct SubtitleView: View {
                 bottomBar
             }
 
-            // 画中画需要图层在视图树里，这里放一个 2×2 的隐形宿主
+            // 画中画的源视图必须真的在窗口里且可见（全透明但 alpha=1），
+            // 所以放在左上角做成 8×8，绝不能再用 opacity 藏起来
             PiPPreviewView(view: pip.hostView)
-                .frame(width: 2, height: 2)
-                .opacity(0.02)
+                .frame(width: 8, height: 8)
                 .allowsHitTesting(false)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             if settings.floatingEnabled, !engine.lines.isEmpty {
                 FloatingSubtitleWindow()
