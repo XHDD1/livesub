@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 env:
-  SRC_URL: "https://aka.doubaocdn.com/s/KR8VCOVBKy"
+  SRC_URL: "https://aka.doubaocdn.com/s/Zlu7WsYUUM"
 
 jobs:
   build:
